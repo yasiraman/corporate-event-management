@@ -14,7 +14,7 @@ from db import check_database_connection, engine, get_db
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import services
-from schemas import EventResponse
+from schemas import EventResponse, UserCreate, UserResponse
 
 
 logger = logging.getLogger(__name__)
@@ -143,3 +143,34 @@ async def read_event(
         )
 
     return event
+
+
+# ----------------------------------------
+# Authentication endpoints
+# ----------------------------------------
+
+
+@app.post(
+    "/auth/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Authentication"],
+    summary="Create an employee account",
+    responses={
+        409: {"description": "Email already registered"},
+    },
+)
+async def register_employee(
+    user_data: UserCreate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Create an employee account using a unique email address."""
+
+    try:
+        return await services.create_user(db, user_data)
+
+    except services.EmailAlreadyExistsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered",
+        ) from exc
